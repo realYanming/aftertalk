@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aftertalk V2 — 语音闪念待办校对台与极小屏微交互原型</title>
+<style>
+  :root {
+    /* Granola-inspired warm paper minimalism */
+    --bg: #F6F4EE;
+    --surface: #FFFFFF;
+    --surface-subtle: #FAF8F3;
+    --border: #E8E4DA;
+    --border-strong: #D6D0C2;
+    --ink: #16211B;
+    --ink-2: #505A54;
+    --ink-3: #8B938E;
+
+    /* Linear Triage crisp semantic accents */
+    --verified-ink: #1A6844;
+    --verified-bg: #EAF5EF;
+    --verified-border: #C3E3D1;
+
+    --amber-ink: #A35008;
+    --amber-bg: #FEF7E6;
+    --amber-border: #F2CA7E;
+
+    --warn-ink: #9F1239;
+    --warn-bg: #FDF2F4;
+    --warn-border: #F5C2CE;
+
+    --ground-bg: #FDEEB8;
+    --ground-border: #D97706;
+
+    /* TRMNL monochrome 4-gray e-ink */
+    --eink-paper: #EBEAE2;
+    --eink-ink: #121312;
+    --eink-mid: #4B4D4A;
+    --eink-dim: #7A7C77;
+    --eink-rule: #C5C4BB;
+
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --shadow-card: 0 1px 2px rgba(22, 33, 27, 0.03), 0 8px 24px rgba(22, 33, 27, 0.025);
+    --shadow-pop: 0 14px 36px rgba(22, 33, 27, 0.14), 0 2px 6px rgba(22, 33, 27, 0.06);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 18px 24px 20px;
+    gap: 16px;
+  }
+
+  /* Topbar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.03em;
+  }
+  .brand-text h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    color: var(--ink-2);
+    background: var(--surface);
+  }
+  .brand-text p {
+    font-size: 12.5px;
+    color: var(--ink-3);
+    margin-top: 1px;
+  }
+
+  /* Scenario tabs */
+  .scenario-tabs {
+    display: flex;
+    background: #EAE6DC;
+    padding: 4px;
+    border-radius: 11px;
+    gap: 4px;
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--ink); }
+  .tab-btn.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 4px rgba(22, 33, 27, 0.08);
+  }
+  .tab-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink-3);
+  }
+  .tab-btn.active .tab-dot.amber { background: #D97706; }
+  .tab-btn.active .tab-dot.green { background: #1A6844; }
+  .tab-btn.active .tab-dot.slate { background: #64748B; }
+
+  .ghost-btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .ghost-btn:hover:not(:disabled) {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  .ghost-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  /* Main 3-Column Workbench */
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.02fr 1.24fr 0.86fr;
+    gap: 18px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel-head {
+    padding: 15px 20px 13px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .panel-kicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+  }
+  .panel-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+  .panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 20px 22px;
+  }
+
+  .status-pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .status-pill.all-done {
+    background: var(--verified-bg);
+    border-color: var(--verified-border);
+    color: var(--verified-ink);
+  }
+
+  /* Left: Granola-style clean transcript */
+  .meta-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-3);
+    padding: 9px 13px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 16px;
+  }
+  .utterance {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border-left: 2.5px solid transparent;
+    margin-bottom: 8px;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+  .utterance.linked { cursor: pointer; }
+  .utterance.linked:hover { background: #FAF8F1; }
+  .utterance.grounded {
+    background: var(--ground-bg);
+    border-left-color: var(--ground-border);
+  }
+  .utt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .speaker {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .speaker.other { color: #3D5B4C; }
+  .timestamp {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .utt-text {
+    font-size: 13.8px;
+    line-height: 1.65;
+    color: var(--ink-2);
+  }
+  .utt-text .anchor-phrase {
+    color: var(--ink);
+    border-bottom: 1.5px dashed #C7B996;
+    padding-bottom: 1px;
+  }
+  .utterance.grounded .utt-text .anchor-phrase {
+    border-bottom-color: var(--ground-border);
+    font-weight: 600;
+  }
+  .source-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .utterance.grounded .source-tag { color: var(--amber-ink); }
+
+  /* Middle: Linear Triage-inspired Review Queue */
+  .summary-box {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px 15px;
+    margin-bottom: 14px;
+  }
+  .summary-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-3);
+    margin-bottom: 4px;
+  }
+  .summary-text {
+    font-size: 13.5px;
+    line-height: 1.58;
+    color: var(--ink);
+  }
+
+  .section-divider {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-3);
+    margin: 14px 2px 9px;
+  }
+  .section-divider:first-of-type { margin-top: 2px; }
+
+  .action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .action-card {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+  }
+  .action-card:hover, .action-card.highlighted {
+    border-color: #B9B2A2;
+    box-shadow: 0 3px 12px rgba(22, 33, 27, 0.055);
+  }
+  .action-card.needs-confirm {
+    border-color: var(--amber-border);
+    background: #FFFDF8;
+  }
+  .action-card.hallucination {
+    border-color: var(--warn-border);
+    background: #FFFBFD;
+  }
+  .action-card.verified {
+    background: #FCFBF8;
+  }
+
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+  }
+  .check-btn {
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    border: 1.7px solid var(--border-strong);
+    background: #fff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: all 0.14s ease;
+    color: transparent;
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+  .check-btn:hover { border-color: var(--verified-ink); }
+  .check-btn.ambiguous-gate {
+    border-color: var(--amber-border);
+    color: var(--amber-ink);
+    background: var(--amber-bg);
+    font-size: 11px;
+  }
+  .check-btn.checked {
+    background: var(--verified-ink);
+    border-color: var(--verified-ink);
+    color: #fff;
+  }
+  .card-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .action-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.45;
+    outline: none;
+    border-radius: 5px;
+    padding: 1px 4px;
+    margin: -1px -4px;
+  }
+  .action-title:focus {
+    background: #F2EFE6;
+    box-shadow: 0 0 0 2px rgba(22, 33, 27, 0.1);
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 2.5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--ink-2);
+    position: relative;
+  }
+  .chip.date-btn {
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.14s ease;
+  }
+  .chip.date-btn:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  .chip.amber {
+    background: var(--amber-bg);
+    border-color: var(--amber-border);
+    color: var(--amber-ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip.amber:hover { background: #FDE9BE; }
+  .chip.warn {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-ink);
+    font-weight: 600;
+  }
+
+  .card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .triage-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.13s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .triage-btn:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  .triage-btn.confirm-cta {
+    border-color: var(--verified-border);
+    background: var(--verified-bg);
+    color: var(--verified-ink);
+  }
+  .triage-btn.confirm-cta:hover {
+    background: var(--verified-ink);
+    border-color: var(--verified-ink);
+    color: #fff;
+  }
+  .triage-btn.resolve-cta {
+    border-color: var(--amber-border);
+    background: var(--amber-bg);
+    color: var(--amber-ink);
+  }
+  .triage-btn.resolve-cta:hover {
+    background: #D97706;
+    border-color: #D97706;
+    color: #fff;
+  }
+  .triage-btn.pinned {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  .triage-btn.dismiss:hover {
+    border-color: #E11D48;
+    color: #BE123C;
+    background: #FFF1F2;
+  }
+
+  /* Quick Date Popover */
+  .date-popover {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 6px);
+    z-index: 40;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: var(--shadow-pop);
+    padding: 10px 12px;
+    min-width: 244px;
+  }
+  .pop-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-3);
+    margin-bottom: 8px;
+  }
+  .pop-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pop-opt {
+    border: 1px solid var(--border-strong);
+    background: var(--surface-subtle);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .pop-opt:hover {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+
+  /* Empty State */
+  .empty-state {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 14px;
+    padding: 34px 24px;
+    text-align: center;
+    background: var(--surface-subtle);
+    margin-top: 8px;
+  }
+  .empty-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--verified-bg);
+    color: var(--verified-ink);
+    display: grid;
+    place-items: center;
+    margin: 0 auto 12px;
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .empty-state h3 { font-size: 15.5px; font-weight: 700; color: var(--ink); }
+  .empty-state p {
+    font-size: 13px;
+    color: var(--ink-2);
+    margin-top: 7px;
+    line-height: 1.6;
+    max-width: 350px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .manual-add-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .manual-add-row input {
+    flex: 1;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 9px;
+    padding: 8px 12px;
+    font-size: 13px;
+    outline: none;
+    background: #fff;
+    color: var(--ink);
+  }
+  .manual-add-row input:focus { border-color: var(--ink); }
+  .primary-btn {
+    border: none;
+    background: var(--ink);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .primary-btn:hover { opacity: 0.88; }
+
+  /* Right: TRMNL-inspired E-Ink Simulator */
+  .eink-panel-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 20px 20px;
+    background: radial-gradient(circle at 50% 28%, #FAF9F4 0%, #EFECE3 100%);
+    gap: 15px;
+  }
+  .device-chassis {
+    width: 294px;
+    background: #202321;
+    border-radius: 26px;
+    padding: 13px 13px 17px;
+    box-shadow:
+      0 22px 44px rgba(18, 24, 20, 0.2),
+      0 2px 6px rgba(18, 24, 20, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .device-camera-bar {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 9px;
+  }
+  .device-mic {
+    width: 40px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: #383D3A;
+  }
+  .eink-screen {
+    background: var(--eink-paper);
+    color: var(--eink-ink);
+    border-radius: 14px;
+    height: 404px;
+    padding: 14px 15px 12px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #181A19;
+    background-image: radial-gradient(rgba(18, 19, 18, 0.045) 1px, transparent 0);
+    background-size: 4px 4px;
+  }
+  @keyframes einkFlash {
+    0%   { filter: none; }
+    30%  { filter: invert(0.88) contrast(1.45); }
+    65%  { filter: invert(0.18) contrast(1.15); }
+    100% { filter: none; }
+  }
+  .eink-screen.refreshing {
+    animation: einkFlash 200ms steps(3, end);
+  }
+  .eink-status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--eink-mid);
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid var(--eink-ink);
+  }
+
+  /* TRMNL Hero Focus (Slot 01) + Secondary Compact (Slots 02-03) */
+  .eink-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding-top: 12px;
+  }
+  .eink-hero {
+    padding-bottom: 14px;
+    border-bottom: 1.5px solid var(--eink-ink);
+  }
+  .eink-hero-kicker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .eink-badge-solid {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    background: var(--eink-ink);
+    color: var(--eink-paper);
+    padding: 2px 7px;
+    border-radius: 3px;
+  }
+  .eink-hero-due {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--eink-ink);
+  }
+  .eink-hero-title {
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.32;
+    letter-spacing: -0.02em;
+    color: var(--eink-ink);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .eink-hero-owner {
+    margin-top: 6px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--eink-mid);
+  }
+
+  .eink-secondary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+  }
+  .eink-sub-item {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--eink-rule);
+  }
+  .eink-sub-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .eink-sub-idx {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 1px 4.5px;
+    border: 1.2px solid var(--eink-ink);
+    border-radius: 3px;
+    line-height: 1.25;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .eink-sub-title {
+    font-size: 12.2px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--eink-ink);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .eink-sub-meta {
+    margin-top: 2px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px;
+    color: var(--eink-mid);
+    font-weight: 600;
+  }
+
+  .eink-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--eink-mid);
+    gap: 6px;
+  }
+  .eink-empty strong {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 14px;
+    letter-spacing: 0.06em;
+    color: var(--eink-ink);
+  }
+  .eink-empty span { font-size: 11.5px; line-height: 1.5; }
+
+  .eink-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px dashed var(--eink-mid);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--eink-mid);
+  }
+  .device-caption {
+    font-size: 12px;
+    color: var(--ink-2);
+    text-align: center;
+    line-height: 1.55;
+    max-width: 288px;
+  }
+  .device-caption strong { color: var(--ink); }
+
+  /* Undo Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.18s ease;
+    z-index: 90;
+  }
+  .toast.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .toast button {
+    border: none;
+    background: rgba(255, 255, 255, 0.16);
+    color: #FDE68A;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .toast button:hover { background: rgba(255, 255, 255, 0.26); }
+
+  @media (max-width: 1120px) {
+    .app { height: auto; min-height: 100vh; }
+    .workspace { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">A.</div>
+      <div class="brand-text">
+        <h1>Aftertalk <span class="brand-badge">V2 · 人工确认门禁</span></h1>
+        <p>语音闪念轻量校对台 × 极小屏低打扰信息分层原型</p>
+      </div>
+    </div>
+
+    <nav class="scenario-tabs" id="scenarioTabs"></nav>
+
+    <div>
+      <button class="ghost-btn" id="resetBtn">↺ 重置演示</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 左栏：原始对话记录 -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-kicker">01 · 原文溯源</div>
+          <div class="panel-title">原始对话记录</div>
+        </div>
+        <span class="status-pill">悬停待办可溯源</span>
+      </div>
+      <div class="panel-body" id="transcriptBody"></div>
+    </section>
+
+    <!-- 中栏：AI 提炼与轻量校对台 -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-kicker">02 · 人工确认门禁</div>
+          <div class="panel-title">AI 提炼与轻量校对</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="status-pill" id="verifyCounter">已确认 0 / 0</span>
+          <button class="ghost-btn" id="verifyAllBtn" style="padding:5px 10px; font-size:12px;">✓ 一键确认就绪项</button>
+        </div>
+      </div>
+      <div class="panel-body" id="workbenchBody"></div>
+    </section>
+
+    <!-- 右栏：极小屏物理约束仿真 -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-kicker">03 · 极小屏约束</div>
+          <div class="panel-title">微屏实时预览</div>
+        </div>
+        <span class="status-pill" id="slotCounter">已占 0 / 3 槽位</span>
+      </div>
+      <div class="eink-panel-body">
+        <div class="device-chassis">
+          <div class="device-camera-bar"><div class="device-mic"></div></div>
+          <div class="eink-screen" id="einkScreen">
+            <div class="eink-status">
+              <span>AFTERTALK · 2.9"</span>
+              <span id="einkSyncLabel">SYNCED 14:32</span>
+            </div>
+            <div class="eink-content" id="einkContent"></div>
+            <div class="eink-foot">
+              <span id="einkOverflow">0 PENDING</span>
+              <span>4-GRAY E-INK</span>
+            </div>
+          </div>
+        </div>
+        <p class="device-caption">
+          <strong>门禁规则：</strong>仅<strong>已确认</strong>事项可同步上屏；第 1 条大字主聚焦，最多展示 3 条，修改即时触发 <strong>180ms 电子纸刷新</strong>。
+        </p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="undoToast">
+  <span id="toastMsg">已移出待办</span>
+  <button id="undoBtn">撤销</button>
+</div>
+
+<script>
+const SCENARIOS = [
+  {
+    id: "sales-en",
+    label: "1. 北美客户面谈 (歧义+幻觉)",
+    dot: "amber",
+    meta: "录制于 14:18 · 6分42秒 · 北美企业客户需求沟通（含模糊日期与客套话干扰）",
+    summary: "客户 Maya 希望周四晚前收到新版企业报价单，并需要 SOC 2 安全摘要文档，以及与基础设施负责人安排一次安全评估会议。",
+    transcript: [
+      { id: "u1", speaker: "Maya（客户）", other: true, time: "01:12", text: "We loved the workflow demo. Before our CFO signs off, ", phrase: "could you send over the revised Enterprise pricing sheet by Thursday 6 PM?", after: "" },
+      { id: "u2", speaker: "我", other: false, time: "02:05", text: "Absolutely, I'll get that updated sheet in your inbox Thursday afternoon. ", phrase: "I'll also share our SOC 2 Type II summary PDF tomorrow morning around 11.", after: "" },
+      { id: "u3", speaker: "Maya（客户）", other: true, time: "03:44", text: "Perfect. Oh, our infra lead Alex will want to review data residency—", phrase: "let's set up a quick 30-min security walkthrough sometime next week.", after: "" },
+      { id: "u4", speaker: "我", other: false, time: "05:51", text: "Sounds like a plan. And hey, ", phrase: "we should totally grab coffee in downtown Austin next time I'm in town!", after: " Safe travels back!" }
+    ],
+    actions: [
+      {
+        id: "a1", sourceId: "u1",
+        title: "Send revised Enterprise pricing sheet to Maya",
+        owner: "我 → Maya",
+        due: "Thu 18:00",
+        status: "verified",
+        pinned: true,
+        quickDates: ["Today 18:00", "Thu 18:00", "Fri 12:00"]
+      },
+      {
+        id: "a2", sourceId: "u3",
+        title: "Schedule 30-min security walkthrough with Alex",
+        owner: "我 + Alex",
+        due: "Next week?",
+        status: "ambiguous",
+        pinned: false, // 门禁：未确认绝不上屏
+        quickDates: ["Tomorrow 15:00", "Next Tue 10:00", "Next Wed 14:00"]
+      },
+      {
+        id: "a3", sourceId: "u2",
+        title: "Share SOC 2 Type II summary PDF",
+        owner: "我 → Maya",
+        due: "Tomorrow 11:00",
+        status: "pending",
+        pinned: false,
+        quickDates: ["Today 17:00", "Tomorrow 11:00", "Thu 10:00"]
+      },
+      {
+        id: "a4", sourceId: "u4",
+        title: "Grab coffee with Maya in downtown Austin",
+        owner: "我",
+        due: "Sometime",
+        status: "hallucination",
+        pinned: false,
+        quickDates: ["Next Month", "Someday"]
+      }
+    ]
+  },
+  {
+    id: "review-cn",
+    label: "2. AI 产品评审会 (溢出 Top 3)",
+    dot: "green",
+    meta: "录制于 11:05 · 18分12秒 · AI 效率产品周会（5 条待办触发 3 槽位溢出）",
+    summary: "敲定纪要溯源高亮与低置信度提示方案，需今天交付关键交互稿、补齐长任务中断兜底态，并安排下周 5 位种子用户访谈。",
+    transcript: [
+      { id: "c1", speaker: "研发 · 阿杰", other: true, time: "02:18", text: "原文溯源高亮这一版的过渡很顺，", phrase: "今天下午六点前能把最终交互规范和色值 Token 给到前端吗？", after: "我们晚上合进主分支。" },
+      { id: "c2", speaker: "PM · 林琳", other: true, time: "05:40", text: "另外 AI 提取失败时的引导提示，", phrase: "这两天你拉算法同学把置信度阈值和兜底文案定下来。", after: "" },
+      { id: "c3", speaker: "我", other: false, time: "08:15", text: "没问题，还有异步任务执行超时的状态，", phrase: "我明天中午前把「断点重试与人工介入」的异常态补进设计稿。", after: "" },
+      { id: "c4", speaker: "我", other: false, time: "12:03", text: "为了 Web 和移动端体验一致，", phrase: "周五下班前我把 Figma 组件库里的间距与排版 Token 同步更新完。", after: "" },
+      { id: "c5", speaker: "PM · 林琳", other: true, time: "16:22", text: "太好了，", phrase: "下周一再把下轮可用性测试的 5 位种子用户访谈名单整理出来。", after: "" }
+    ],
+    actions: [
+      {
+        id: "b1", sourceId: "c1",
+        title: "交付原文溯源交互规范与色值 Token 给前端",
+        owner: "我 → 阿杰",
+        due: "今天 18:00",
+        status: "verified",
+        pinned: true,
+        quickDates: ["今天 18:00", "今晚 20:00", "明天 10:00"]
+      },
+      {
+        id: "b2", sourceId: "c2",
+        title: "拉算法对齐 AI 置信度阈值与兜底文案",
+        owner: "我 + 算法",
+        due: "这两天？",
+        status: "ambiguous",
+        pinned: false, // 门禁：模糊时间未确认前不上屏
+        quickDates: ["明天上午", "本周四 16:00", "本周五 12:00"]
+      },
+      {
+        id: "b3", sourceId: "c3",
+        title: "补齐异步任务超时与人工介入异常态",
+        owner: "我",
+        due: "明天 12:00",
+        status: "verified",
+        pinned: true,
+        quickDates: ["今天 19:00", "明天 12:00", "明天 18:00"]
+      },
+      {
+        id: "b4", sourceId: "c4",
+        title: "同步更新 Figma 组件库间距与排版 Token",
+        owner: "我",
+        due: "周五 17:00",
+        status: "verified",
+        pinned: true,
+        quickDates: ["周四 18:00", "周五 17:00", "下周一"]
+      },
+      {
+        id: "b5", sourceId: "c5",
+        title: "整理可用性测试 5 位种子用户访谈名单",
+        owner: "我 + 林琳",
+        due: "下周一",
+        status: "verified",
+        pinned: false,
+        quickDates: ["周五 15:00", "下周一 11:00", "下周二"]
+      }
+    ]
+  },
+  {
+    id: "empty-cn",
+    label: "3. 团队闲聊 (空态兜底)",
+    dot: "slate",
+    meta: "录制于 12:40 · 4分10秒 · 午休闲聊（验证 AI 不硬编假待办）",
+    summary: "日常午休闲聊，聊到新开的咖啡馆和周末天气，未包含任何明确行动承诺。",
+    transcript: [
+      { id: "e1", speaker: "同事 · 小周", other: true, time: "00:32", text: "楼下新开那家手冲豆子挺不错，就是中午排队人有点多。", phrase: "", after: "" },
+      { id: "e2", speaker: "我", other: false, time: "01:18", text: "对，我昨天去买美式等了快十分钟，不过口感确实比旁边那家干净。", phrase: "", after: "" },
+      { id: "e3", speaker: "同事 · 小周", other: true, time: "02:45", text: "周末好像要降温了，你打算去哪逛逛吗？", phrase: "", after: "" },
+      { id: "e4", speaker: "我", other: false, time: "03:30", text: "准备在家陪家人，顺便把新原型的交互细节再打磨一下。", phrase: "", after: "" }
+    ],
+    actions: []
+  }
+];
+
+let state = {};
+let activeScenarioId = "sales-en";
+let activeSourceId = null;
+let openDatePopoverId = null;
+let undoStack = null;
+let toastTimer = null;
+
+function cloneScenario(id) {
+  return JSON.parse(JSON.stringify(SCENARIOS.find(s => s.id === id)));
+}
+
+function getCurrent() {
+  if (!state[activeScenarioId]) {
+    state[activeScenarioId] = cloneScenario(activeScenarioId);
+  }
+  return state[activeScenarioId];
+}
+
+function autoPinIfSlotFree(sc, item) {
+  if (item.status !== "verified") {
+    item.pinned = false;
+    return;
+  }
+  const pinnedCount = sc.actions.filter(a => a.status === "verified" && a.pinned).length;
+  if (pinnedCount < 3) {
+    item.pinned = true;
+  }
+}
+
+function triggerEinkRefresh() {
+  const screen = document.getElementById("einkScreen");
+  const syncLabel = document.getElementById("einkSyncLabel");
+  screen.classList.remove("refreshing");
+  void screen.offsetWidth;
+  screen.classList.add("refreshing");
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  syncLabel.textContent = "REFRESHING...";
+  setTimeout(() => {
+    syncLabel.textContent = `SYNCED ${hh}:${mm}`;
+  }, 200);
+}
+
+function showUndoToast(msg, payload) {
+  undoStack = payload;
+  document.getElementById("toastMsg").textContent = msg;
+  const toast = document.getElementById("undoToast");
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+    undoStack = null;
+  }, 5500);
+}
+
+function renderTabs() {
+  const el = document.getElementById("scenarioTabs");
+  el.innerHTML = SCENARIOS.map(sc => `
+    <button class="tab-btn ${sc.id === activeScenarioId ? "active" : ""}" data-sc="${sc.id}">
+      <span class="tab-dot ${sc.dot}"></span>
+      ${sc.label}
+    </button>
+  `).join("");
+  el.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.onclick = () => {
+      activeScenarioId = btn.dataset.sc;
+      activeSourceId = null;
+      openDatePopoverId = null;
+      renderAll(true);
+    };
+  });
+}
+
+function renderTranscript() {
+  const sc = getCurrent();
+  const body = document.getElementById("transcriptBody");
+  const linkedMap = {};
+  sc.actions.forEach(a => { if (a.sourceId) linkedMap[a.sourceId] = a; });
+
+  body.innerHTML = `
+    <div class="meta-strip">🎙️ <span>${sc.meta}</span></div>
+    ${sc.transcript.map(u => {
+      const linkedAction = linkedMap[u.id];
+      const isGrounded = activeSourceId === u.id;
+      return `
+        <div class="utterance ${linkedAction ? "linked" : ""} ${isGrounded ? "grounded" : ""}" data-uid="${u.id}">
+          <div class="utt-head">
+            <span class="speaker ${u.other ? "other" : ""}">${u.speaker}</span>
+            <span class="timestamp">${u.time}</span>
+          </div>
+          <div class="utt-text">
+            ${u.text}${u.phrase ? `<span class="anchor-phrase">${u.phrase}</span>` : ""}${u.after}
+          </div>
+          ${linkedAction ? `<div class="source-tag">↳ 已关联待办${isGrounded ? " · 原文命中" : ""}</div>` : ""}
+        </div>
+      `;
+    }).join("")}
+  `;
+
+  body.querySelectorAll(".utterance.linked").forEach(node => {
+    node.onmouseenter = () => setGround(node.dataset.uid, false);
+    node.onmouseleave = () => setGround(null, false);
+    node.onclick = () => setGround(node.dataset.uid, false);
+  });
+}
+
+function setGround(uid, scrollTranscript = true) {
+  if (activeSourceId === uid) return;
+  activeSourceId = uid;
+  document.querySelectorAll(".utterance").forEach(el => {
+    const match = uid && el.dataset.uid === uid;
+    el.classList.toggle("grounded", Boolean(match));
+    if (match && scrollTranscript) {
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  });
+  document.querySelectorAll(".action-card").forEach(el => {
+    el.classList.toggle("highlighted", Boolean(uid && el.dataset.sourceId === uid));
+  });
+}
+
+function renderCardHtml(a) {
+  const isVerified = a.status === "verified";
+  const isAmbiguous = a.status === "ambiguous";
+  const isHalluc = a.status === "hallucination";
+  const isPending = a.status === "pending";
+  const cardCls = isAmbiguous ? "needs-confirm" : isHalluc ? "hallucination" : isVerified ? "verified" : "";
+  const isPopOpen = openDatePopoverId === a.id;
+
+  // Progressive disclosure of actions by state (Linear Triage)
+  let actionsHtml = "";
+  if (isAmbiguous) {
+    actionsHtml = `
+      <button class="triage-btn resolve-cta" data-act="open-date" data-id="${a.id}">改期确认</button>
+      <button class="triage-btn dismiss" data-act="dismiss" data-id="${a.id}">× 驳回</button>
+    `;
+  } else if (isHalluc) {
+    actionsHtml = `
+      <button class="triage-btn dismiss" data-act="dismiss" data-id="${a.id}">× 驳回</button>
+    `;
+  } else if (isPending) {
+    actionsHtml = `
+      <button class="triage-btn confirm-cta" data-act="toggle-verify" data-id="${a.id}">✓ 确认</button>
+      <button class="triage-btn dismiss" data-act="dismiss" data-id="${a.id}">× 驳回</button>
+    `;
+  } else {
+    // Verified: no redundant "已确认" tag, reveals Pin to E-Ink!
+    actionsHtml = `
+      <button class="triage-btn ${a.pinned ? "pinned" : ""}" data-act="toggle-pin" data-id="${a.id}">
+        ${a.pinned ? "📌 已上屏" : "📌 上屏"}
+      </button>
+      <button class="triage-btn dismiss" data-act="dismiss" data-id="${a.id}" title="移出待办">× 移除</button>
+    `;
+  }
+
+  return `
+    <div class="action-card ${cardCls} ${activeSourceId === a.sourceId ? "highlighted" : ""}" data-aid="${a.id}" data-source-id="${a.sourceId || ""}">
+      <div class="card-top">
+        <button class="check-btn ${isVerified ? "checked" : isAmbiguous ? "ambiguous-gate" : ""}"
+                data-act="left-check" data-id="${a.id}"
+                title="${isAmbiguous ? "请先确认具体时间" : isVerified ? "取消确认（同步移出微屏）" : "确认此待办"}">
+          ${isAmbiguous ? "!" : "✓"}
+        </button>
+        <div class="card-main">
+          <div class="action-title" contenteditable="true" spellcheck="false" data-edit-id="${a.id}">${a.title}</div>
+          <div class="card-meta">
+            <span class="chip">${a.owner}</span>
+            <span class="chip ${isAmbiguous ? "amber" : "date-btn"}" data-act="open-date" data-id="${a.id}">
+              ${isAmbiguous ? "⚠ " : "⏱ "}${a.due}
+              ${isPopOpen ? `
+                <div class="date-popover" onclick="event.stopPropagation()">
+                  <div class="pop-title">${isAmbiguous ? "AI 识别到模糊时间 · 点选后自动确认并上屏" : "调整截止时间"}</div>
+                  <div class="pop-options">
+                    ${a.quickDates.map(d => `<button class="pop-opt" data-pick-date="${d}" data-id="${a.id}">${d}</button>`).join("")}
+                  </div>
+                </div>
+              ` : ""}
+            </span>
+            ${isHalluc ? `<span class="chip warn">⚡ 疑似寒暄 · 建议驳回</span>` : ""}
+            <div class="card-actions">${actionsHtml}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderWorkbench() {
+  const sc = getCurrent();
+  const body = document.getElementById("workbenchBody");
+  const verifiedItems = sc.actions.filter(a => a.status === "verified");
+  const triageItems = sc.actions.filter(a => a.status !== "verified");
+  const pendingCount = sc.actions.filter(a => a.status === "pending").length;
+
+  const counter = document.getElementById("verifyCounter");
+  counter.textContent = `已确认 ${verifiedItems.length} / ${sc.actions.length}`;
+  counter.classList.toggle("all-done", sc.actions.length > 0 && triageItems.length === 0);
+
+  // Disable "一键确认就绪项" when no pending items exist
+  const verifyAllBtn = document.getElementById("verifyAllBtn");
+  verifyAllBtn.disabled = pendingCount === 0;
+  verifyAllBtn.style.display = sc.actions.length === 0 ? "none" : "";
+
+  if (sc.actions.length === 0) {
+    body.innerHTML = `
+      <div class="summary-box">
+        <div class="summary-label">AI 对话摘要</div>
+        <div class="summary-text">${sc.summary}</div>
+      </div>
+      <div class="empty-state">
+        <div class="empty-icon">✓</div>
+        <h3>本次对话未检测到明确承诺</h3>
+        <p>AI 已过滤日常寒暄，避免生成无效待办噪音；完整对话已安静归档为纯纪要。如确需跟进，可手动补录 1 条。</p>
+        <div class="manual-add-row">
+          <input id="manualInput" type="text" placeholder="例如：明天下午给小周发咖啡豆购买链接…" />
+          <button class="primary-btn" id="manualAddBtn">+ 补录并上屏</button>
+        </div>
+      </div>
+    `;
+    const addFn = () => {
+      const val = document.getElementById("manualInput").value.trim();
+      if (!val) return;
+      const newItem = {
+        id: "m" + Date.now(),
+        sourceId: null,
+        title: val,
+        owner: "我",
+        due: "明天",
+        status: "verified",
+        pinned: false,
+        quickDates: ["今天 18:00", "明天", "本周五"]
+      };
+      sc.actions.push(newItem);
+      autoPinIfSlotFree(sc, newItem);
+      renderAll(true);
+    };
+    document.getElementById("manualAddBtn").onclick = addFn;
+    document.getElementById("manualInput").onkeydown = (e) => { if (e.key === "Enter") addFn(); };
+    return;
+  }
+
+  body.innerHTML = `
+    <div class="summary-box">
+      <div class="summary-label">AI 对话摘要</div>
+      <div class="summary-text">${sc.summary}</div>
+    </div>
+    ${triageItems.length > 0 ? `
+      <div class="section-divider"><span>待校对队列（未确认前不上微屏）</span><span>${triageItems.length} 项</span></div>
+      <div class="action-list">${triageItems.map(renderCardHtml).join("")}</div>
+    ` : ""}
+    ${verifiedItems.length > 0 ? `
+      <div class="section-divider"><span>已确认事项（可同步至微屏）</span><span>${verifiedItems.length} 项</span></div>
+      <div class="action-list">${verifiedItems.map(renderCardHtml).join("")}</div>
+    ` : ""}
+  `;
+
+  // Hover -> source grounding
+  body.querySelectorAll(".action-card").forEach(card => {
+    card.onmouseenter = () => { if (card.dataset.sourceId) setGround(card.dataset.sourceId, true); };
+    card.onmouseleave = () => setGround(null, false);
+  });
+
+  // Contenteditable: intercept Enter -> blur cleanly & sync
+  body.querySelectorAll(".action-title").forEach(el => {
+    el.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        el.blur();
+      }
+    };
+    el.onblur = () => {
+      const a = sc.actions.find(x => x.id === el.dataset.editId);
+      const nextText = el.textContent.replace(/\s+/g, " ").trim();
+      if (a && nextText && a.title !== nextText) {
+        a.title = nextText;
+        el.textContent = nextText;
+        if (a.status === "verified" && a.pinned) renderEink(true);
+      } else if (a) {
+        el.textContent = a.title;
+      }
+    };
+  });
+
+  // Card action handlers
+  body.querySelectorAll("[data-act]").forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.id;
+      const act = btn.dataset.act;
+      const idx = sc.actions.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const item = sc.actions[idx];
+
+      if (act === "left-check" || act === "toggle-verify") {
+        // Gate: ambiguous item CANNOT skip date resolution!
+        if (item.status === "ambiguous") {
+          openDatePopoverId = item.id;
+          renderWorkbench();
+          return;
+        }
+        if (item.status === "verified") {
+          const wasPinned = item.pinned;
+          item.status = "pending";
+          item.pinned = false;
+          // Auto-promote next verified unpinned item if a slot freed up
+          if (wasPinned) {
+            const nextAvail = sc.actions.find(x => x.status === "verified" && !x.pinned);
+            if (nextAvail) nextAvail.pinned = true;
+          }
+          openDatePopoverId = null;
+          renderAll(wasPinned);
+        } else {
+          item.status = "verified";
+          autoPinIfSlotFree(sc, item);
+          openDatePopoverId = null;
+          renderAll(true);
+        }
+      } else if (act === "open-date") {
+        openDatePopoverId = openDatePopoverId === id ? null : id;
+        renderWorkbench();
+      } else if (act === "toggle-pin") {
+        if (item.status !== "verified") return; // Hard gate
+        if (item.pinned) {
+          item.pinned = false;
+        } else {
+          const pinnedItems = sc.actions.filter(x => x.status === "verified" && x.pinned);
+          if (pinnedItems.length >= 3) {
+            pinnedItems[pinnedItems.length - 1].pinned = false;
+          }
+          item.pinned = true;
+        }
+        renderAll(true);
+      } else if (act === "dismiss") {
+        const wasOnScreen = item.status === "verified" && item.pinned;
+        const removed = sc.actions.splice(idx, 1)[0];
+        if (wasOnScreen) {
+          const nextAvail = sc.actions.find(x => x.status === "verified" && !x.pinned);
+          if (nextAvail) nextAvail.pinned = true;
+        }
+        openDatePopoverId = null;
+        renderAll(wasOnScreen);
+        showUndoToast(`已移出「${removed.title.slice(0, 18)}${removed.title.length > 18 ? "…" : ""}」`, {
+          scenarioId: activeScenarioId, item: removed, index: idx
+        });
+      }
+    };
+  });
+
+  // Quick date selection -> resolves ambiguity, verifies, auto-pins, flashes e-ink!
+  body.querySelectorAll("[data-pick-date]").forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const a = sc.actions.find(x => x.id === btn.dataset.id);
+      if (!a) return;
+      a.due = btn.dataset.pickDate;
+      a.status = "verified";
+      autoPinIfSlotFree(sc, a);
+      openDatePopoverId = null;
+      renderAll(true);
+    };
+  });
+}
+
+function renderEink(withRefresh = false) {
+  const sc = getCurrent();
+  const contentEl = document.getElementById("einkContent");
+  const slotCounter = document.getElementById("slotCounter");
+  const overflowEl = document.getElementById("einkOverflow");
+
+  // Hard Human-in-the-Loop gate: ONLY verified + pinned items render on E-Ink!
+  const verifiedAll = sc.actions.filter(a => a.status === "verified");
+  const pinned = verifiedAll.filter(a => a.pinned).slice(0, 3);
+  const remaining = Math.max(0, verifiedAll.length - pinned.length);
+
+  slotCounter.textContent = `已占 ${pinned.length} / 3 槽位`;
+  overflowEl.textContent = remaining > 0 ? `+${remaining} MORE IN APP` : (pinned.length > 0 ? "ALL VERIFIED SYNCED" : "0 PENDING");
+
+  if (pinned.length === 0) {
+    contentEl.innerHTML = `
+      <div class="eink-empty">
+        <strong>ALL CLEAR</strong>
+        <span>No verified actions on screen.<br/>Confirm an item to sync.</span>
+      </div>
+    `;
+  } else {
+    const [hero, ...rest] = pinned;
+    contentEl.innerHTML = `
+      <div class="eink-hero">
+        <div class="eink-hero-kicker">
+          <span class="eink-badge-solid">01 · NEXT UP</span>
+          <span class="eink-hero-due">${hero.due}</span>
+        </div>
+        <div class="eink-hero-title">${hero.title}</div>
+        <div class="eink-hero-owner">${hero.owner}</div>
+      </div>
+      ${rest.length > 0 ? `
+        <div class="eink-secondary">
+          ${rest.map((a, idx) => `
+            <div class="eink-sub-item">
+              <span class="eink-sub-idx">0${idx + 2}</span>
+              <div>
+                <div class="eink-sub-title">${a.title}</div>
+                <div class="eink-sub-meta">${a.due} · ${a.owner}</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      ` : ""}
+    `;
+  }
+
+  if (withRefresh) triggerEinkRefresh();
+}
+
+function renderAll(withEinkRefresh = false) {
+  renderTabs();
+  renderTranscript();
+  renderWorkbench();
+  renderEink(withEinkRefresh);
+}
+
+// Global handlers
+document.addEventListener("click", () => {
+  if (openDatePopoverId) {
+    openDatePopoverId = null;
+    renderWorkbench();
+  }
+});
+
+document.getElementById("verifyAllBtn").onclick = () => {
+  const sc = getCurrent();
+  let changed = false;
+  sc.actions.forEach(a => {
+    if (a.status === "pending") {
+      a.status = "verified";
+      autoPinIfSlotFree(sc, a);
+      changed = true;
+    }
+  });
+  if (changed) renderAll(true);
+};
+
+document.getElementById("resetBtn").onclick = () => {
+  state[activeScenarioId] = cloneScenario(activeScenarioId);
+  activeSourceId = null;
+  openDatePopoverId = null;
+  renderAll(true);
+};
+
+document.getElementById("undoBtn").onclick = () => {
+  if (!undoStack) return;
+  const target = state[undoStack.scenarioId];
+  if (target) {
+    target.actions.splice(undoStack.index, 0, undoStack.item);
+    document.getElementById("undoToast").classList.remove("show");
+    const shouldFlash = undoStack.item.status === "verified" && undoStack.item.pinned;
+    undoStack = null;
+    renderAll(shouldFlash);
+  }
+};
+
+renderAll(false);
+</script>
+</body>
+</html>
